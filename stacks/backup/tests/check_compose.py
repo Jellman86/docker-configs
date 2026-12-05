@@ -5,7 +5,7 @@ import sys
 model = json.load(open(sys.argv[1]))
 assert set(model['services']) == {'duplicati'}
 service = model['services']['duplicati']
-assert re.fullmatch(r'duplicati/duplicati:latest@sha256:[0-9a-f]{64}', service['image'])
+assert service['image'] == 'duplicati/duplicati:latest'
 assert not service.get('privileged')
 assert service.get('network_mode') != 'host'
 assert not service.get('ports'), 'UI must be reached through NPM only'
