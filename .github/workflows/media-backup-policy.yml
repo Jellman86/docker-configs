@@ -1,0 +1,33 @@
+name: Media backup policy
+on:
+  push:
+    paths: &paths
+      - stacks/media-backup/**
+      - .github/workflows/media-backup-policy.yml
+  pull_request:
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate isolated encrypted media backup service
+        env:
+          MEDIA_BACKUP_GDRIVE_CLIENT_ID: ci-placeholder-client-id
+          MEDIA_BACKUP_GDRIVE_CLIENT_SECRET: ci-placeholder-client-secret
+          MEDIA_BACKUP_GDRIVE_TOKEN: '{"access_token":"ci-placeholder"}'
+          MEDIA_BACKUP_CRYPT_PASSWORD: ci-placeholder-crypt-password-32-chars-long
+          MEDIA_BACKUP_CRYPT_SALT: ci-placeholder-crypt-salt-32-chars-long-alt
+        run: |
+          docker compose -f stacks/media-backup/compose.yaml config --format json > /tmp/media-backup-model.json
+          python3 stacks/media-backup/tests/check_compose.py /tmp/media-backup-model.json
+      - name: Missing secrets must fail closed
+        run: |
+          if docker compose -f stacks/media-backup/compose.yaml config --quiet 2>/dev/null; then
+            echo 'Missing secrets unexpectedly accepted'
+            exit 1
+          fi
+      - name: Test fail-closed crypt runner and budget guards
+        run: python3 -m unittest discover -s stacks/media-backup/tests -v

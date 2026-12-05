@@ -1,0 +1,249 @@
+# Client-side encrypted Google Drive media backup (rclone crypt -> Backups/Media).
+name: media-backup
+services:
+  rclone-media-backup:
+    image: rclone/rclone:latest
+    container_name: rclone-media-backup
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        printf '%s\n' "$$MEDIA_BACKUP_RUNNER_SCRIPT" > /usr/local/bin/media-backup.sh
+        chmod 0555 /usr/local/bin/media-backup.sh
+        exec /usr/local/bin/media-backup.sh
+    environment:
+      TZ: Europe/London
+      RCLONE_CONFIG: /dev/null
+      RCLONE_CONFIG_GDRIVE_TYPE: drive
+      RCLONE_CONFIG_GDRIVE_SCOPE: drive.file
+      RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${MEDIA_BACKUP_GDRIVE_CLIENT_ID:?Set Google Drive OAuth client ID in Dockhand}
+      RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${MEDIA_BACKUP_GDRIVE_CLIENT_SECRET:?Set Google Drive OAuth client secret in Dockhand}
+      RCLONE_CONFIG_GDRIVE_TOKEN: ${MEDIA_BACKUP_GDRIVE_TOKEN:?Set Google Drive OAuth token JSON in Dockhand}
+      RCLONE_CONFIG_GDRIVE_CRYPT_TYPE: crypt
+      RCLONE_CONFIG_GDRIVE_CRYPT_REMOTE: gdrive:Backups/Media
+      RCLONE_CONFIG_GDRIVE_CRYPT_FILENAME_ENCRYPTION: standard
+      RCLONE_CONFIG_GDRIVE_CRYPT_DIRECTORY_NAME_ENCRYPTION: 'true'
+      MEDIA_BACKUP_CRYPT_PASSWORD: ${MEDIA_BACKUP_CRYPT_PASSWORD:?Set 256-bit crypt passphrase in Dockhand}
+      MEDIA_BACKUP_CRYPT_SALT: ${MEDIA_BACKUP_CRYPT_SALT:?Set 256-bit crypt salt in Dockhand}
+      MEDIA_BACKUP_MAX_TRANSFER: ${MEDIA_BACKUP_MAX_TRANSFER:-350G}
+      MEDIA_BACKUP_BWLIMIT: ${MEDIA_BACKUP_BWLIMIT:-00:00,6M 07:00,2M}
+      MEDIA_BACKUP_ARCHIVE_DAYS: ${MEDIA_BACKUP_ARCHIVE_DAYS:-60}
+      MEDIA_BACKUP_MAX_DELETE: ${MEDIA_BACKUP_MAX_DELETE:-500}
+      MEDIA_BACKUP_MAX_DRIVE_BYTES: ${MEDIA_BACKUP_MAX_DRIVE_BYTES:-18000000000000}
+      MEDIA_BACKUP_RUN_INTERVAL_SECONDS: ${MEDIA_BACKUP_RUN_INTERVAL_SECONDS:-86400}
+      MEDIA_BACKUP_DRY_RUN: ${MEDIA_BACKUP_DRY_RUN:-false}
+      MEDIA_BACKUP_RUNNER_SCRIPT: |
+        #!/bin/sh
+        # Fail-closed encrypted Google Drive backup runner for Quark /mnt/tank/media.
+        # Never print credentials, tokens, or crypt passphrases.
+        set -eu
+        export LC_ALL=C
+        umask 077
+
+        fail() {
+          echo "media-backup guard: $$1" >&2
+          exit 2
+        }
+
+        SOURCE_DIR="$${MEDIA_BACKUP_SOURCE_DIR:-/source/media}"
+        STATE_DIR="$${MEDIA_BACKUP_STATE_DIR:-/state}"
+        MAX_TRANSFER="$${MEDIA_BACKUP_MAX_TRANSFER:-350G}"
+        BWLIMIT="$${MEDIA_BACKUP_BWLIMIT:-00:00,6M 07:00,2M}"
+        ARCHIVE_DAYS="$${MEDIA_BACKUP_ARCHIVE_DAYS:-60}"
+        MAX_DELETE="$${MEDIA_BACKUP_MAX_DELETE:-500}"
+        MAX_DRIVE_BYTES="$${MEDIA_BACKUP_MAX_DRIVE_BYTES:-18000000000000}"
+        RUN_INTERVAL="$${MEDIA_BACKUP_RUN_INTERVAL_SECONDS:-86400}"
+        DRY_RUN="$${MEDIA_BACKUP_DRY_RUN:-false}"
+        RUN_ONCE="$${MEDIA_BACKUP_RUN_ONCE:-false}"
+
+        validate_invariants() {
+          # 1. Fail closed on encryption configuration: never allow plaintext uploads.
+          [ "$${RCLONE_CONFIG_GDRIVE_TYPE:-}" = "drive" ] || fail "RCLONE_CONFIG_GDRIVE_TYPE must be drive"
+          [ "$${RCLONE_CONFIG_GDRIVE_SCOPE:-}" = "drive.file" ] || fail "RCLONE_CONFIG_GDRIVE_SCOPE must be drive.file"
+          [ "$${RCLONE_CONFIG_GDRIVE_CRYPT_TYPE:-}" = "crypt" ] || fail "RCLONE_CONFIG_GDRIVE_CRYPT_TYPE must be crypt"
+          [ "$${RCLONE_CONFIG_GDRIVE_CRYPT_REMOTE:-}" = "gdrive:Backups/Media" ] || fail "crypt remote must target gdrive:Backups/Media"
+          [ "$${RCLONE_CONFIG_GDRIVE_CRYPT_FILENAME_ENCRYPTION:-}" = "standard" ] || fail "filename_encryption must be standard"
+          [ "$${RCLONE_CONFIG_GDRIVE_CRYPT_DIRECTORY_NAME_ENCRYPTION:-}" = "true" ] || fail "directory_name_encryption must be true"
+
+          # 2. Require high-entropy crypt password and salt (at least 32 chars each).
+          [ -n "$${MEDIA_BACKUP_CRYPT_PASSWORD:-}" ] || fail "MEDIA_BACKUP_CRYPT_PASSWORD is missing"
+          [ -n "$${MEDIA_BACKUP_CRYPT_SALT:-}" ] || fail "MEDIA_BACKUP_CRYPT_SALT is missing"
+          [ "$${#MEDIA_BACKUP_CRYPT_PASSWORD}" -ge 32 ] || fail "MEDIA_BACKUP_CRYPT_PASSWORD must be at least 32 characters"
+          [ "$${#MEDIA_BACKUP_CRYPT_SALT}" -ge 32 ] || fail "MEDIA_BACKUP_CRYPT_SALT must be at least 32 characters"
+          [ "$$MEDIA_BACKUP_CRYPT_PASSWORD" != "$$MEDIA_BACKUP_CRYPT_SALT" ] || fail "crypt password and salt must be distinct"
+
+          # 3. Require Google Drive OAuth credentials.
+          [ -n "$${RCLONE_CONFIG_GDRIVE_CLIENT_ID:-}" ] || fail "Google Drive client_id is missing"
+          [ -n "$${RCLONE_CONFIG_GDRIVE_CLIENT_SECRET:-}" ] || fail "Google Drive client_secret is missing"
+          [ -n "$${RCLONE_CONFIG_GDRIVE_TOKEN:-}" ] || fail "Google Drive OAuth token is missing"
+
+          # 4. Require non-empty mounted source directory so a detached tank can never wipe remote.
+          [ -d "$$SOURCE_DIR" ] || fail "source directory $$SOURCE_DIR does not exist"
+          found_entry=""
+          for entry in "$$SOURCE_DIR"/*; do
+            if [ -e "$$entry" ]; then
+              found_entry="$$entry"
+              break
+            fi
+          done
+          [ -n "$$found_entry" ] || fail "source directory $$SOURCE_DIR is empty; refusing sync"
+        }
+
+        check_drive_budget() {
+          about_file=$$(mktemp)
+          trap 'rm -f "$$about_file"' EXIT HUP INT TERM
+          if ! rclone about gdrive: --json >"$$about_file" 2>/dev/null; then
+            rm -f "$$about_file"
+            trap - EXIT HUP INT TERM
+            fail "could not query Google Drive quota; refusing upload"
+          fi
+          used=$$(awk '
+            match($$0, /"used"[[:space:]]*:[[:space:]]*([0-9]+)/) {
+              s = substr($$0, RSTART, RLENGTH)
+              sub(/.*:[[:space:]]*/, "", s)
+              print s
+              found = 1
+              exit
+            }
+            END { if (!found) exit 1 }
+          ' "$$about_file") || {
+            rm -f "$$about_file"
+            trap - EXIT HUP INT TERM
+            fail "Google Drive quota response could not be parsed"
+          }
+          rm -f "$$about_file"
+          trap - EXIT HUP INT TERM
+
+          # Compare as integers using awk to avoid 32-bit shell overflow on multi-TB byte counts.
+          if ! awk -v u="$$used" -v m="$$MAX_DRIVE_BYTES" 'BEGIN { exit (u < m ? 0 : 1) }'; then
+            fail "Google Drive usage ($$used bytes) reached or exceeded ceiling ($$MAX_DRIVE_BYTES bytes)"
+          fi
+          echo "media-backup guard passed: Google Drive used=$$used bytes; ceiling=$$MAX_DRIVE_BYTES bytes"
+        }
+
+        prune_old_archives() {
+          cutoff_epoch=$$(awk -v now="$$(date -u +%s)" -v days="$$ARCHIVE_DAYS" 'BEGIN { printf "%.0f\n", now - (days * 86400) }')
+          cutoff_date=$$(date -u -d "@$$cutoff_epoch" +%Y-%m-%d 2>/dev/null || date -u -r "$$cutoff_epoch" +%Y-%m-%d)
+          dirs=$$(rclone lsf --dirs-only gdrive-crypt:archive 2>/dev/null || true)
+          for d in $$dirs; do
+            day=$${d%/}
+            case "$$day" in
+              [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+                if awk -v a="$$day" -v b="$$cutoff_date" 'BEGIN { exit (a < b ? 0 : 1) }'; then
+                  if [ "$$DRY_RUN" = "true" ]; then
+                    echo "media-backup [dry-run]: would purge expired encrypted archive gdrive-crypt:archive/$$day"
+                  else
+                    echo "media-backup: purging expired encrypted archive gdrive-crypt:archive/$$day"
+                    rclone purge "gdrive-crypt:archive/$$day"
+                  fi
+                fi
+                ;;
+            esac
+          done
+        }
+
+        run_sync() {
+          validate_invariants
+
+          # Obscure raw passphrases into rclone's in-memory env vars without ever logging them.
+          RCLONE_CONFIG_GDRIVE_CRYPT_PASSWORD=$$(rclone obscure "$$MEDIA_BACKUP_CRYPT_PASSWORD")
+          RCLONE_CONFIG_GDRIVE_CRYPT_PASSWORD2=$$(rclone obscure "$$MEDIA_BACKUP_CRYPT_SALT")
+          export RCLONE_CONFIG_GDRIVE_CRYPT_PASSWORD RCLONE_CONFIG_GDRIVE_CRYPT_PASSWORD2
+
+          check_drive_budget
+
+          today=$$(date -u +%Y-%m-%d)
+          dest="gdrive-crypt:current"
+          backup_dir="gdrive-crypt:archive/$$today"
+
+          case "$$dest" in
+            gdrive-crypt:*) ;;
+            *) fail "destination must use gdrive-crypt: remote" ;;
+          esac
+          case "$$backup_dir" in
+            gdrive-crypt:archive/*) ;;
+            *) fail "backup-dir must use gdrive-crypt:archive/ remote" ;;
+          esac
+
+          mkdir -p "$$STATE_DIR"
+          echo "media-backup: starting encrypted sync at $$(date -u +%Y-%m-%dT%H:%M:%SZ) (max-transfer=$$MAX_TRANSFER, bwlimit=$$BWLIMIT, dry-run=$$DRY_RUN)"
+
+          set -- \
+            sync "$$SOURCE_DIR" "$$dest" \
+            --backup-dir "$$backup_dir" \
+            --exclude ".recycle/**" \
+            --exclude "transcode/**" \
+            --exclude ".DS_Store" \
+            --exclude "._*" \
+            --exclude "@eaDir/**" \
+            --exclude "Thumbs.db" \
+            --max-transfer "$$MAX_TRANSFER" \
+            --cutoff-mode soft \
+            --bwlimit "$$BWLIMIT" \
+            --max-delete "$$MAX_DELETE" \
+            --transfers 2 \
+            --checkers 4 \
+            --fast-list \
+            --drive-chunk-size 64M \
+            --tpslimit 4 \
+            --tpslimit-burst 8 \
+            --stats 5m \
+            --stats-one-line
+
+          if [ "$$DRY_RUN" = "true" ]; then
+            set -- "$$@" --dry-run
+          fi
+
+          rc=0
+          rclone "$$@" || rc=$$?
+
+          if [ "$$rc" -eq 0 ]; then
+            echo "media-backup: full encrypted sync completed at $$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            prune_old_archives
+            printf '%s ok\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$$STATE_DIR/last-run"
+          elif [ "$$rc" -eq 10 ]; then
+            echo "media-backup: daily transfer cap ($$MAX_TRANSFER) reached cleanly at $$(date -u +%Y-%m-%dT%H:%M:%SZ); will resume next cycle"
+            printf '%s capped\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$$STATE_DIR/last-run"
+          else
+            printf '%s error=%s\n' "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$rc" > "$$STATE_DIR/last-run"
+            fail "rclone sync failed with exit code $$rc"
+          fi
+        }
+
+        if [ "$$RUN_ONCE" = "true" ]; then
+          run_sync
+          exit 0
+        fi
+
+        while true; do
+          run_sync || echo "media-backup: run failed; retrying after $$RUN_INTERVAL seconds" >&2
+          sleep "$$RUN_INTERVAL"
+        done
+    networks:
+      egress:
+        gw_priority: 1
+    volumes:
+      - type: bind
+        source: /mnt/tank/media
+        target: /source/media
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/services/quark/docker/media-backup
+        target: /state
+        bind:
+          create_host_path: true
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+    mem_limit: 1g
+    cpus: 1.0
+
+networks:
+  egress: {}
