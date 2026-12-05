@@ -21,7 +21,7 @@ Before every sync run, `media-backup.sh` enforces:
 3. `/source/media` (`/mnt/tank/media`, mounted `read_only: true` with `create_host_path: false`) exists and is non-empty, preventing a detached tank mount from wiping the remote mirror.
 4. `rclone about gdrive: --json` reports total Google Drive usage strictly below `MEDIA_BACKUP_MAX_DRIVE_BYTES` (default 18 TB on the 20 TB plan, preserving at least 2 TB of headroom for Boothby and Quark Duplicati backups).
 5. Daily transfer cap defaults to `350G` (`--max-transfer 350G --cutoff-mode soft`), keeping usage under half of Google Drive's 750 GB / 24-hour upload cap, with time-of-day bandwidth throttling (`00:00,6M 07:00,2M`) and a `--max-delete 500` circuit breaker.
-6. Deleted or upgraded files are moved server-side into an encrypted dated archive (`gdrive-crypt:archive/YYYY-MM-DD`) and pruned only after `MEDIA_BACKUP_ARCHIVE_DAYS` (default 60 days) following a complete sync.
+6. Deleted or upgraded files are moved server-side into an encrypted dated archive (`gdrivecrypt:archive/YYYY-MM-DD`) and pruned only after `MEDIA_BACKUP_ARCHIVE_DAYS` (default 60 days) following a complete sync.
 
 ## Deployment (Git -> CI -> Dockhand)
 
@@ -36,14 +36,14 @@ Before every sync run, `media-backup.sh` enforces:
 Because `rclone crypt` has no local database, any host with `rclone` and the crypt password + salt can list or restore individual files immediately:
 
 ```bash
-# Configure gdrive: and gdrive-crypt: (pointing at gdrive:Backups/Media with the saved password + salt)
-rclone lsf gdrive-crypt:current
-rclone copy "gdrive-crypt:current/film/Example (2024)" /tmp/restore-test/
+# Configure gdrive: and gdrivecrypt: (pointing at gdrive:Backups/Media with the saved password + salt)
+rclone lsf gdrivecrypt:current
+rclone copy "gdrivecrypt:current/film/Example (2024)" /tmp/restore-test/
 ```
 
 To recover a deleted or replaced file from the 60-day encrypted safety net:
 
 ```bash
-rclone lsf gdrive-crypt:archive
-rclone copy "gdrive-crypt:archive/2026-12-05/..." /tmp/restore-test/
+rclone lsf gdrivecrypt:archive
+rclone copy "gdrivecrypt:archive/2026-12-05/..." /tmp/restore-test/
 ```
