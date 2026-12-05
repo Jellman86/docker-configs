@@ -18,6 +18,7 @@ jobs:
           MEDIA_BACKUP_GDRIVE_CLIENT_ID: ci-placeholder-client-id
           MEDIA_BACKUP_GDRIVE_CLIENT_SECRET: ci-placeholder-client-secret
           MEDIA_BACKUP_GDRIVE_TOKEN: '{"access_token":"ci-placeholder"}'
+          MEDIA_BACKUP_GDRIVE_ROOT_FOLDER_ID: ci-placeholder-folder-id
           MEDIA_BACKUP_CRYPT_PASSWORD: ci-placeholder-crypt-password-32-chars-long
           MEDIA_BACKUP_CRYPT_SALT: ci-placeholder-crypt-salt-32-chars-long-alt
         run: |

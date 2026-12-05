@@ -19,11 +19,12 @@ services:
       RCLONE_CONFIG: /dev/null
       RCLONE_CONFIG_GDRIVE_TYPE: drive
       RCLONE_CONFIG_GDRIVE_SCOPE: drive.file
+      RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID: ${MEDIA_BACKUP_GDRIVE_ROOT_FOLDER_ID:?Set Google Drive Media folder ID in Dockhand}
       RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${MEDIA_BACKUP_GDRIVE_CLIENT_ID:?Set Google Drive OAuth client ID in Dockhand}
       RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${MEDIA_BACKUP_GDRIVE_CLIENT_SECRET:?Set Google Drive OAuth client secret in Dockhand}
       RCLONE_CONFIG_GDRIVE_TOKEN: ${MEDIA_BACKUP_GDRIVE_TOKEN:?Set Google Drive OAuth token JSON in Dockhand}
       RCLONE_CONFIG_GDRIVECRYPT_TYPE: crypt
-      RCLONE_CONFIG_GDRIVECRYPT_REMOTE: gdrive:Backups/Media
+      RCLONE_CONFIG_GDRIVECRYPT_REMOTE: 'gdrive:'
       RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION: standard
       RCLONE_CONFIG_GDRIVECRYPT_DIRECTORY_NAME_ENCRYPTION: 'true'
       MEDIA_BACKUP_CRYPT_PASSWORD: ${MEDIA_BACKUP_CRYPT_PASSWORD:?Set 256-bit crypt passphrase in Dockhand}
@@ -64,7 +65,11 @@ services:
           [ "$${RCLONE_CONFIG_GDRIVE_TYPE:-}" = "drive" ] || fail "RCLONE_CONFIG_GDRIVE_TYPE must be drive"
           [ "$${RCLONE_CONFIG_GDRIVE_SCOPE:-}" = "drive.file" ] || fail "RCLONE_CONFIG_GDRIVE_SCOPE must be drive.file"
           [ "$${RCLONE_CONFIG_GDRIVECRYPT_TYPE:-}" = "crypt" ] || fail "RCLONE_CONFIG_GDRIVECRYPT_TYPE must be crypt"
-          [ "$${RCLONE_CONFIG_GDRIVECRYPT_REMOTE:-}" = "gdrive:Backups/Media" ] || fail "crypt remote must target gdrive:Backups/Media"
+          if [ -n "$${RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID:-}" ]; then
+            [ "$${RCLONE_CONFIG_GDRIVECRYPT_REMOTE:-}" = "gdrive:" ] || fail "crypt remote must target gdrive: when root_folder_id is pinned"
+          else
+            [ "$${RCLONE_CONFIG_GDRIVECRYPT_REMOTE:-}" = "gdrive:Backups/Media" ] || fail "crypt remote must target gdrive:Backups/Media"
+          fi
           [ "$${RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION:-}" = "standard" ] || fail "filename_encryption must be standard"
           [ "$${RCLONE_CONFIG_GDRIVECRYPT_DIRECTORY_NAME_ENCRYPTION:-}" = "true" ] || fail "directory_name_encryption must be true"
 

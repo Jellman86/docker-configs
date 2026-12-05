@@ -53,11 +53,12 @@ class MediaBackupRunnerTests(unittest.TestCase):
             MEDIA_BACKUP_RUN_ONCE="true",
             RCLONE_CONFIG_GDRIVE_TYPE="drive",
             RCLONE_CONFIG_GDRIVE_SCOPE="drive.file",
+            RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID="test-media-folder-id",
             RCLONE_CONFIG_GDRIVE_CLIENT_ID="test-client-id-secret-check",
             RCLONE_CONFIG_GDRIVE_CLIENT_SECRET="test-client-secret-value",
             RCLONE_CONFIG_GDRIVE_TOKEN='{"access_token":"test-token-value"}',
             RCLONE_CONFIG_GDRIVECRYPT_TYPE="crypt",
-            RCLONE_CONFIG_GDRIVECRYPT_REMOTE="gdrive:Backups/Media",
+            RCLONE_CONFIG_GDRIVECRYPT_REMOTE="gdrive:",
             RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION="standard",
             RCLONE_CONFIG_GDRIVECRYPT_DIRECTORY_NAME_ENCRYPTION="true",
             MEDIA_BACKUP_CRYPT_PASSWORD="A" * 43,
@@ -113,7 +114,7 @@ class MediaBackupRunnerTests(unittest.TestCase):
         self.env["RCLONE_CONFIG_GDRIVECRYPT_TYPE"] = "crypt"
         self.env["RCLONE_CONFIG_GDRIVECRYPT_REMOTE"] = "gdrive:Backups/Boothby"
         self.assertEqual(self.run_script().returncode, 2)
-        self.env["RCLONE_CONFIG_GDRIVECRYPT_REMOTE"] = "gdrive:Backups/Media"
+        self.env["RCLONE_CONFIG_GDRIVECRYPT_REMOTE"] = "gdrive:"
         self.env["RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION"] = "off"
         self.assertEqual(self.run_script().returncode, 2)
 

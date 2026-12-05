@@ -26,7 +26,11 @@ validate_invariants() {
   [ "${RCLONE_CONFIG_GDRIVE_TYPE:-}" = "drive" ] || fail "RCLONE_CONFIG_GDRIVE_TYPE must be drive"
   [ "${RCLONE_CONFIG_GDRIVE_SCOPE:-}" = "drive.file" ] || fail "RCLONE_CONFIG_GDRIVE_SCOPE must be drive.file"
   [ "${RCLONE_CONFIG_GDRIVECRYPT_TYPE:-}" = "crypt" ] || fail "RCLONE_CONFIG_GDRIVECRYPT_TYPE must be crypt"
-  [ "${RCLONE_CONFIG_GDRIVECRYPT_REMOTE:-}" = "gdrive:Backups/Media" ] || fail "crypt remote must target gdrive:Backups/Media"
+  if [ -n "${RCLONE_CONFIG_GDRIVE_ROOT_FOLDER_ID:-}" ]; then
+    [ "${RCLONE_CONFIG_GDRIVECRYPT_REMOTE:-}" = "gdrive:" ] || fail "crypt remote must target gdrive: when root_folder_id is pinned"
+  else
+    [ "${RCLONE_CONFIG_GDRIVECRYPT_REMOTE:-}" = "gdrive:Backups/Media" ] || fail "crypt remote must target gdrive:Backups/Media"
+  fi
   [ "${RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION:-}" = "standard" ] || fail "filename_encryption must be standard"
   [ "${RCLONE_CONFIG_GDRIVECRYPT_DIRECTORY_NAME_ENCRYPTION:-}" = "true" ] || fail "directory_name_encryption must be true"
 
