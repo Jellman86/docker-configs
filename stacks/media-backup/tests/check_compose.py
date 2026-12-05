@@ -27,10 +27,10 @@ env = service["environment"]
 assert env["RCLONE_CONFIG"] == "/dev/null"
 assert env["RCLONE_CONFIG_GDRIVE_TYPE"] == "drive"
 assert env["RCLONE_CONFIG_GDRIVE_SCOPE"] == "drive.file"
-assert env["RCLONE_CONFIG_GDRIVE_CRYPT_TYPE"] == "crypt"
-assert env["RCLONE_CONFIG_GDRIVE_CRYPT_REMOTE"] == "gdrive:Backups/Media"
-assert env["RCLONE_CONFIG_GDRIVE_CRYPT_FILENAME_ENCRYPTION"] == "standard"
-assert str(env["RCLONE_CONFIG_GDRIVE_CRYPT_DIRECTORY_NAME_ENCRYPTION"]).lower() == "true"
+assert env["RCLONE_CONFIG_GDRIVECRYPT_TYPE"] == "crypt"
+assert env["RCLONE_CONFIG_GDRIVECRYPT_REMOTE"] == "gdrive:Backups/Media"
+assert env["RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION"] == "standard"
+assert str(env["RCLONE_CONFIG_GDRIVECRYPT_DIRECTORY_NAME_ENCRYPTION"]).lower() == "true"
 assert env["MEDIA_BACKUP_MAX_TRANSFER"] == "350G"
 assert int(env["MEDIA_BACKUP_MAX_DRIVE_BYTES"]) == 18_000_000_000_000
 

@@ -22,10 +22,10 @@ services:
       RCLONE_CONFIG_GDRIVE_CLIENT_ID: ${MEDIA_BACKUP_GDRIVE_CLIENT_ID:?Set Google Drive OAuth client ID in Dockhand}
       RCLONE_CONFIG_GDRIVE_CLIENT_SECRET: ${MEDIA_BACKUP_GDRIVE_CLIENT_SECRET:?Set Google Drive OAuth client secret in Dockhand}
       RCLONE_CONFIG_GDRIVE_TOKEN: ${MEDIA_BACKUP_GDRIVE_TOKEN:?Set Google Drive OAuth token JSON in Dockhand}
-      RCLONE_CONFIG_GDRIVE_CRYPT_TYPE: crypt
-      RCLONE_CONFIG_GDRIVE_CRYPT_REMOTE: gdrive:Backups/Media
-      RCLONE_CONFIG_GDRIVE_CRYPT_FILENAME_ENCRYPTION: standard
-      RCLONE_CONFIG_GDRIVE_CRYPT_DIRECTORY_NAME_ENCRYPTION: 'true'
+      RCLONE_CONFIG_GDRIVECRYPT_TYPE: crypt
+      RCLONE_CONFIG_GDRIVECRYPT_REMOTE: gdrive:Backups/Media
+      RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION: standard
+      RCLONE_CONFIG_GDRIVECRYPT_DIRECTORY_NAME_ENCRYPTION: 'true'
       MEDIA_BACKUP_CRYPT_PASSWORD: ${MEDIA_BACKUP_CRYPT_PASSWORD:?Set 256-bit crypt passphrase in Dockhand}
       MEDIA_BACKUP_CRYPT_SALT: ${MEDIA_BACKUP_CRYPT_SALT:?Set 256-bit crypt salt in Dockhand}
       MEDIA_BACKUP_MAX_TRANSFER: ${MEDIA_BACKUP_MAX_TRANSFER:-350G}
@@ -63,10 +63,10 @@ services:
           # 1. Fail closed on encryption configuration: never allow plaintext uploads.
           [ "$${RCLONE_CONFIG_GDRIVE_TYPE:-}" = "drive" ] || fail "RCLONE_CONFIG_GDRIVE_TYPE must be drive"
           [ "$${RCLONE_CONFIG_GDRIVE_SCOPE:-}" = "drive.file" ] || fail "RCLONE_CONFIG_GDRIVE_SCOPE must be drive.file"
-          [ "$${RCLONE_CONFIG_GDRIVE_CRYPT_TYPE:-}" = "crypt" ] || fail "RCLONE_CONFIG_GDRIVE_CRYPT_TYPE must be crypt"
-          [ "$${RCLONE_CONFIG_GDRIVE_CRYPT_REMOTE:-}" = "gdrive:Backups/Media" ] || fail "crypt remote must target gdrive:Backups/Media"
-          [ "$${RCLONE_CONFIG_GDRIVE_CRYPT_FILENAME_ENCRYPTION:-}" = "standard" ] || fail "filename_encryption must be standard"
-          [ "$${RCLONE_CONFIG_GDRIVE_CRYPT_DIRECTORY_NAME_ENCRYPTION:-}" = "true" ] || fail "directory_name_encryption must be true"
+          [ "$${RCLONE_CONFIG_GDRIVECRYPT_TYPE:-}" = "crypt" ] || fail "RCLONE_CONFIG_GDRIVECRYPT_TYPE must be crypt"
+          [ "$${RCLONE_CONFIG_GDRIVECRYPT_REMOTE:-}" = "gdrive:Backups/Media" ] || fail "crypt remote must target gdrive:Backups/Media"
+          [ "$${RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION:-}" = "standard" ] || fail "filename_encryption must be standard"
+          [ "$${RCLONE_CONFIG_GDRIVECRYPT_DIRECTORY_NAME_ENCRYPTION:-}" = "true" ] || fail "directory_name_encryption must be true"
 
           # 2. Require high-entropy crypt password and salt (at least 32 chars each).
           [ -n "$${MEDIA_BACKUP_CRYPT_PASSWORD:-}" ] || fail "MEDIA_BACKUP_CRYPT_PASSWORD is missing"
@@ -127,17 +127,17 @@ services:
         prune_old_archives() {
           cutoff_epoch=$$(awk -v now="$$(date -u +%s)" -v days="$$ARCHIVE_DAYS" 'BEGIN { printf "%.0f\n", now - (days * 86400) }')
           cutoff_date=$$(date -u -d "@$$cutoff_epoch" +%Y-%m-%d 2>/dev/null || date -u -r "$$cutoff_epoch" +%Y-%m-%d)
-          dirs=$$(rclone lsf --dirs-only gdrive-crypt:archive 2>/dev/null || true)
+          dirs=$$(rclone lsf --dirs-only gdrivecrypt:archive 2>/dev/null || true)
           for d in $$dirs; do
             day=$${d%/}
             case "$$day" in
               [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
                 if awk -v a="$$day" -v b="$$cutoff_date" 'BEGIN { exit (a < b ? 0 : 1) }'; then
                   if [ "$$DRY_RUN" = "true" ]; then
-                    echo "media-backup [dry-run]: would purge expired encrypted archive gdrive-crypt:archive/$$day"
+                    echo "media-backup [dry-run]: would purge expired encrypted archive gdrivecrypt:archive/$$day"
                   else
-                    echo "media-backup: purging expired encrypted archive gdrive-crypt:archive/$$day"
-                    rclone purge "gdrive-crypt:archive/$$day"
+                    echo "media-backup: purging expired encrypted archive gdrivecrypt:archive/$$day"
+                    rclone purge "gdrivecrypt:archive/$$day"
                   fi
                 fi
                 ;;
@@ -149,23 +149,23 @@ services:
           validate_invariants
 
           # Obscure raw passphrases into rclone's in-memory env vars without ever logging them.
-          RCLONE_CONFIG_GDRIVE_CRYPT_PASSWORD=$$(rclone obscure "$$MEDIA_BACKUP_CRYPT_PASSWORD")
-          RCLONE_CONFIG_GDRIVE_CRYPT_PASSWORD2=$$(rclone obscure "$$MEDIA_BACKUP_CRYPT_SALT")
-          export RCLONE_CONFIG_GDRIVE_CRYPT_PASSWORD RCLONE_CONFIG_GDRIVE_CRYPT_PASSWORD2
+          RCLONE_CONFIG_GDRIVECRYPT_PASSWORD=$$(rclone obscure "$$MEDIA_BACKUP_CRYPT_PASSWORD")
+          RCLONE_CONFIG_GDRIVECRYPT_PASSWORD2=$$(rclone obscure "$$MEDIA_BACKUP_CRYPT_SALT")
+          export RCLONE_CONFIG_GDRIVECRYPT_PASSWORD RCLONE_CONFIG_GDRIVECRYPT_PASSWORD2
 
           check_drive_budget
 
           today=$$(date -u +%Y-%m-%d)
-          dest="gdrive-crypt:current"
-          backup_dir="gdrive-crypt:archive/$$today"
+          dest="gdrivecrypt:current"
+          backup_dir="gdrivecrypt:archive/$$today"
 
           case "$$dest" in
-            gdrive-crypt:*) ;;
-            *) fail "destination must use gdrive-crypt: remote" ;;
+            gdrivecrypt:*) ;;
+            *) fail "destination must use gdrivecrypt: remote" ;;
           esac
           case "$$backup_dir" in
-            gdrive-crypt:archive/*) ;;
-            *) fail "backup-dir must use gdrive-crypt:archive/ remote" ;;
+            gdrivecrypt:archive/*) ;;
+            *) fail "backup-dir must use gdrivecrypt:archive/ remote" ;;
           esac
 
           mkdir -p "$$STATE_DIR"
@@ -219,7 +219,7 @@ services:
         fi
 
         while true; do
-          run_sync || echo "media-backup: run failed; retrying after $$RUN_INTERVAL seconds" >&2
+          ( run_sync ) || echo "media-backup: run failed; retrying after $$RUN_INTERVAL seconds" >&2
           sleep "$$RUN_INTERVAL"
         done
     networks:

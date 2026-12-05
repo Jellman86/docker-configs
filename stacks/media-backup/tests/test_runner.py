@@ -56,10 +56,10 @@ class MediaBackupRunnerTests(unittest.TestCase):
             RCLONE_CONFIG_GDRIVE_CLIENT_ID="test-client-id-secret-check",
             RCLONE_CONFIG_GDRIVE_CLIENT_SECRET="test-client-secret-value",
             RCLONE_CONFIG_GDRIVE_TOKEN='{"access_token":"test-token-value"}',
-            RCLONE_CONFIG_GDRIVE_CRYPT_TYPE="crypt",
-            RCLONE_CONFIG_GDRIVE_CRYPT_REMOTE="gdrive:Backups/Media",
-            RCLONE_CONFIG_GDRIVE_CRYPT_FILENAME_ENCRYPTION="standard",
-            RCLONE_CONFIG_GDRIVE_CRYPT_DIRECTORY_NAME_ENCRYPTION="true",
+            RCLONE_CONFIG_GDRIVECRYPT_TYPE="crypt",
+            RCLONE_CONFIG_GDRIVECRYPT_REMOTE="gdrive:Backups/Media",
+            RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION="standard",
+            RCLONE_CONFIG_GDRIVECRYPT_DIRECTORY_NAME_ENCRYPTION="true",
             MEDIA_BACKUP_CRYPT_PASSWORD="A" * 43,
             MEDIA_BACKUP_CRYPT_SALT="B" * 43,
             MEDIA_BACKUP_MAX_TRANSFER="350G",
@@ -74,8 +74,8 @@ class MediaBackupRunnerTests(unittest.TestCase):
         res = self.run_script()
         self.assertEqual(res.returncode, 0, res.stderr)
         calls = self.log.read_text()
-        self.assertIn("sync " + str(self.source) + " gdrive-crypt:current", calls)
-        self.assertIn("--backup-dir gdrive-crypt:archive/", calls)
+        self.assertIn("sync " + str(self.source) + " gdrivecrypt:current", calls)
+        self.assertIn("--backup-dir gdrivecrypt:archive/", calls)
         self.assertIn("--max-transfer 350G --cutoff-mode soft", calls)
         self.assertIn("--exclude .recycle/**", calls)
         self.assertIn("--exclude transcode/**", calls)
@@ -103,18 +103,18 @@ class MediaBackupRunnerTests(unittest.TestCase):
         res = self.run_script()
         self.assertEqual(res.returncode, 0, res.stderr)
         calls = self.log.read_text()
-        self.assertIn("purge gdrive-crypt:archive/2020-01-01", calls)
+        self.assertIn("purge gdrivecrypt:archive/2020-01-01", calls)
         self.assertNotIn("2099-01-01", calls)
         self.assertNotIn("not-a-date", calls)
 
     def test_refuses_non_crypt_or_wrong_remote(self):
-        self.env["RCLONE_CONFIG_GDRIVE_CRYPT_TYPE"] = "drive"
+        self.env["RCLONE_CONFIG_GDRIVECRYPT_TYPE"] = "drive"
         self.assertEqual(self.run_script().returncode, 2)
-        self.env["RCLONE_CONFIG_GDRIVE_CRYPT_TYPE"] = "crypt"
-        self.env["RCLONE_CONFIG_GDRIVE_CRYPT_REMOTE"] = "gdrive:Backups/Boothby"
+        self.env["RCLONE_CONFIG_GDRIVECRYPT_TYPE"] = "crypt"
+        self.env["RCLONE_CONFIG_GDRIVECRYPT_REMOTE"] = "gdrive:Backups/Boothby"
         self.assertEqual(self.run_script().returncode, 2)
-        self.env["RCLONE_CONFIG_GDRIVE_CRYPT_REMOTE"] = "gdrive:Backups/Media"
-        self.env["RCLONE_CONFIG_GDRIVE_CRYPT_FILENAME_ENCRYPTION"] = "off"
+        self.env["RCLONE_CONFIG_GDRIVECRYPT_REMOTE"] = "gdrive:Backups/Media"
+        self.env["RCLONE_CONFIG_GDRIVECRYPT_FILENAME_ENCRYPTION"] = "off"
         self.assertEqual(self.run_script().returncode, 2)
 
     def test_refuses_short_or_identical_crypt_keys(self):
