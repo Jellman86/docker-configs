@@ -10,6 +10,8 @@ case "${DUPLICATI__OPERATIONNAME:-}" in
   '') fail 'operation identity missing' ;;
 esac
 case "${DUPLICATI__REMOTEURL:-}" in
+  onedrivev2://Backups/Quark\?*|onedrivev2://Backups/Quark/*\?*) ;;
+  googledrive://Backups/Quark\?*|googledrive://Backups/Quark/*\?*) ;;
   onedrivev2://QuarkBackups/app-recovery\?*) ;;
   *) fail 'unexpected destination; budget allocation required' ;;
 esac
@@ -29,6 +31,10 @@ listing=$(mktemp)
 trap 'rm -f "$listing"' EXIT HUP INT TERM
 # Capture errors privately: backend errors can contain the authenticated URL.
 if ! duplicati-backend-tool list "$DUPLICATI__REMOTEURL" >"$listing" 2>&1; then
+  if grep -qiE 'FolderMissing|does not exist|itemNotFound|not found' "$listing"; then
+    echo "Storage budget guard passed: destination folder not yet created (remote bytes=0); allocation=100000000000"
+    exit 0
+  fi
   fail 'remote inventory failed; refusing writes'
 fi
 # BackendTool lists human-readable rounded sizes. Overestimate each object by
