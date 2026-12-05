@@ -247,6 +247,18 @@ services:
     # This is a cap on a tmpfs, not a reservation, so it costs nothing until it
     # is used.
     shm_size: ${BYPARR_SHM_SIZE:-1gb}
+    # Keep ephemeral Firefox/Camoufox profiles (/tmp/invisible_profile_*) and
+    # Mozilla crash dumps/telemetry (/home/byparr/.config) in RAM rather than
+    # churning the container overlay filesystem on /mnt/services.
+    volumes:
+      - type: tmpfs
+        target: /tmp
+        tmpfs:
+          size: 1073741824
+      - type: tmpfs
+        target: /home/byparr/.config
+        tmpfs:
+          size: 268435456
     ports:
       - "${BYPARR_PORT:-8191}:8191/tcp"
     networks:
