@@ -1,8 +1,12 @@
 {
-  "total_offsite_bytes": 200000000000,
+  "total_offsite_bytes": 100000000000,
+  "providers": [
+    "google-drive",
+    "onedrive"
+  ],
   "allocations": {
-    "quark-app-recovery": 100000000000,
-    "croftview-reserved": 100000000000
+    "quark-app-recovery": 50000000000,
+    "croftview-reserved": 50000000000
   },
-  "units": "decimal bytes; budgets include temporary upload/compaction headroom"
+  "units": "decimal bytes per cloud provider (Google Drive and OneDrive); budgets include temporary upload/compaction headroom"
 }
