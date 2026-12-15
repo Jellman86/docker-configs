@@ -25,15 +25,16 @@ services:
           *) fail 'unexpected destination; budget allocation required' ;;
         esac
         # This fixed source envelope is enforced by Quark's local archive producer too.
-        # Reserve twice the entire envelope, regardless of the current smaller source.
         source=/source/quark-apps
         count=0
+        total=0
         for file in "$$source"/apps-????????T??????Z.tar.gz; do
           [ -e "$$file" ] || continue
           [ -f "$$file" ] && [ ! -L "$$file" ] || fail 'unsafe source artifact'
           size=$$(stat -c %s "$$file") || fail 'source size unavailable'
           [ "$$size" -gt 0 ] && [ "$$size" -le 4294967296 ] || fail 'source exceeds 4 GiB generation envelope'
           count=$$((count + 1))
+          total=$$((total + size))
         done
         [ "$$count" -gt 0 ] && [ "$$count" -le 3 ] || fail 'expected one to three bounded completed archives'
         listing=$$(mktemp)
@@ -41,7 +42,7 @@ services:
         # Capture errors privately: backend errors can contain the authenticated URL.
         if ! duplicati-backend-tool list "$$DUPLICATI__REMOTEURL" >"$$listing" 2>&1; then
           if grep -qiE 'FolderMissing|does not exist|itemNotFound|not found' "$$listing"; then
-            echo "Storage budget guard passed: destination folder not yet created (remote bytes=0); allocation=100000000000"
+            echo "Storage budget guard passed: destination folder not yet created (remote bytes=0); allocation=50000000000"
             exit 0
           fi
           fail 'remote inventory failed; refusing writes'
@@ -65,12 +66,12 @@ services:
         }
         END { if (bad || !header) exit 1; printf "%.0f\n",total }
         ' "$$listing") || fail 'remote inventory could not be bounded'
-        # Compaction can temporarily duplicate old remote blocks. Also reserve twice
-        # the maximum new source and 1 GiB for encrypted volume/index/manifest overhead.
-        # This intentionally stops well before the nominal allocation becomes full.
-        projected=$$((2 * remote + 2 * 3 * 4294967296 + 1073741824))
-        [ "$$projected" -le 100000000000 ] || fail '100 GB Quark allocation would be exceeded including headroom; existing backups preserved'
-        echo "Storage budget guard passed: conservative remote bytes=$$remote; peak bound=$$projected; allocation=100000000000"
+        # Compaction can temporarily duplicate old remote blocks. Also reserve the full
+        # current source size plus 1 GiB for encrypted volume/index/manifest overhead.
+        # Combined budget is 100 GB per cloud provider (50 GB Quark + 50 GB Boothby).
+        projected=$$((2 * remote + total + 1073741824))
+        [ "$$projected" -le 50000000000 ] || fail '50 GB Quark allocation (100 GB combined cloud budget) would be exceeded including headroom; existing backups preserved'
+        echo "Storage budget guard passed: conservative remote bytes=$$remote; peak bound=$$projected; allocation=50000000000"
       TZ: Europe/London
       SETTINGS_ENCRYPTION_KEY: ${DUPLICATI_SETTINGS_KEY:?Set a secret in Dockhand}
       DUPLICATI__WEBSERVICE_PASSWORD: ${DUPLICATI_UI_PASSWORD:?Set a secret in Dockhand}

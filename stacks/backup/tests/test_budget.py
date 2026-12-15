@@ -25,11 +25,11 @@ class BudgetTests(unittest.TestCase):
     def run_guard(self):
         return subprocess.run([str(self.script)],env=self.env,capture_output=True,text=True)
 
-    def test_allocations_share_200_decimal_gb(self):
+    def test_allocations_share_100_decimal_gb(self):
         p=json.loads((ROOT/'budget.json').read_text())
-        self.assertEqual(sum(p['allocations'].values()),200_000_000_000)
-        self.assertEqual(p['total_offsite_bytes'],200_000_000_000)
-        self.assertEqual(p['allocations']['quark-app-recovery'],100_000_000_000)
+        self.assertEqual(sum(p['allocations'].values()),100_000_000_000)
+        self.assertEqual(p['total_offsite_bytes'],100_000_000_000)
+        self.assertEqual(p['allocations']['quark-app-recovery'],50_000_000_000)
 
     def test_current_usage_allowed(self):
         self.assertEqual(self.run_guard().returncode,0)
@@ -47,7 +47,7 @@ class BudgetTests(unittest.TestCase):
         self.assertIn('remote inventory could not be bounded',result.stderr)
 
     def test_compaction_headroom_enforced(self):
-        self.env['TEST_LISTING']='Name\tDir/File\tLastChange\tSize\nduplicati-test\tFile\ttoday\t40.00 GiB'
+        self.env['TEST_LISTING']='Name\tDir/File\tLastChange\tSize\nduplicati-test\tFile\ttoday\t24.00 GiB'
         result=self.run_guard()
         self.assertNotEqual(result.returncode,0)
         self.assertIn('existing backups preserved',result.stderr)
