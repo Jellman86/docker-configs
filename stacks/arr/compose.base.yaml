@@ -255,10 +255,14 @@ services:
         target: /tmp
         tmpfs:
           size: 1073741824
+          mode: 0o1777
       - type: tmpfs
         target: /home/byparr/.config
         tmpfs:
           size: 268435456
+          # Create mountpoint world-writable/sticky because byparr runs as uid 1000
+          # and an uninitialized .config tmpfs defaults to root:root 0755, stalling Firefox.
+          mode: 0o1777
     ports:
       - "${BYPARR_PORT:-8191}:8191/tcp"
     networks:
