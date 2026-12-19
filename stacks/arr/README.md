@@ -186,6 +186,12 @@ Gluetun requires `/dev/net/tun` and `NET_ADMIN`. Confirm the external network an
 | `${DOCKERCONFIGPATH}/seerr` | Seerr state |
 | `${DATAPATH}` | Shared `/data` tree for downloads and media imports |
 
+Quark's Radarr and Sonarr recycle bins are `/data/media/.recycle/radarr` and
+`/data/media/.recycle/sonarr`. When emptying the media recycle bin, preserve
+these folders and their write access for the `media-apps` group (GID 568).
+Use each app's Media Management settings to validate its path, then check
+System → Status after its health task has run.
+
 Defaults are `/mnt/apps/docker` and `/mnt/tank`. Keep downloads and media on the same filesystem so Radarr and Sonarr can use hardlinks. Back up application configuration before migration or destructive recovery.
 
 ## Environment

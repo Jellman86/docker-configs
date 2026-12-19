@@ -24,7 +24,7 @@ engine is enrolled as `quark` (tags `quark`, `homelab`, Community plan).
 
 | Service | Role | Access |
 |---|---|---|
-| `crowdsec` | Agent and Local API (LAPI) | Stack default network only; UniFi syslog `192.168.213.102:5514/udp` (LAN-bound) |
+| `crowdsec` | Agent and Local API (LAPI) | Internal Docker networks; UniFi syslog `192.168.110.102:5514/udp` on the Farm LAN |
 
 ## Detection inputs
 
@@ -51,7 +51,7 @@ bridges and the tailnet `100.64.0.0/10`, including IPv4-mapped IPv6 forms (qBitt
 
 ### UniFi gateway (configured through the UniFi API, not Compose)
 
-- **Remote syslog:** setting `rsyslogd` = SIEM server `192.168.213.102:5514`, `this_controller: false`
+- **Remote syslog:** setting `rsyslogd` = SIEM server `192.168.110.102:5514`, `this_controller: false`
   (UniFi sends to the console *or* a SIEM server, not both), `log_all_contents: true`, `debug: false`.
 - **Logged WAN drops:** the predefined "Block All Traffic" policies are locked and cannot log. Custom
   policy **CrowdSec: log WAN TCP probes** (External -> Gateway, TCP, connection state NEW, Block,
@@ -138,8 +138,8 @@ are never exposed). `BOUNCER_KEY_quark_npmplus` registers the bouncer from the
 encrypted Dockhand variable `CROWDSEC_BOUNCER_KEY`, shared with project
 `ingress`. NPMplus logs (`/data/nginx/logs`, collection `ZoeyVid/npmplus`) are
 read from `NPMPLUS_LOG_PATH`; the directory must exist before deploying. The
-original NPM acquisition stays for rollback. Syslog binds `QUARK_LAN_IP`
-(default `192.168.213.102`); set it to `192.168.110.102` after the farm move.
+original NPM acquisition stays for rollback. Quark's Dockhand stack sets
+`QUARK_LAN_IP=192.168.110.102` for the Farm LAN syslog listener.
 There is no host firewall bouncer: Plex WAN 6001 and Forgejo SSH 2222 are not
 covered by enforcement. Seerr/Jellyfin login parsers see proxy addresses for
 LAN clients (trustProxy off / no known proxies), a known detection limit.
