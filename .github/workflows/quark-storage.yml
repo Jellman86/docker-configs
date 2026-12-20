@@ -6,6 +6,7 @@ on:
       - host/quark/**
       - stacks/arr/**
       - stacks/media/**
+      - stacks/immich/**
       - stacks/stirling-pdf/**
       - stacks/management/**
       - stacks/ingress/**
@@ -32,8 +33,9 @@ jobs:
           NPMPLUS_COOKIE_SECRET: ci-placeholder
           CROWDSEC_BOUNCER_KEY: ci-placeholder
           NPMPLUS_ACME_EMAIL: ci-placeholder
+          IMMICH_DB_PASSWORD: ci-placeholder-only
         run: |
-          for source in stacks/management/compose.yaml stacks/ingress/compose.rollback.yaml tools/dockhand-maintenance/compose.yaml stacks/ingress/compose.yaml stacks/home-automation/compose.yaml stacks/optimisarr-sidecar/compose.yaml stacks/media/compose.yaml; do
+          for source in stacks/management/compose.yaml stacks/ingress/compose.rollback.yaml tools/dockhand-maintenance/compose.yaml stacks/ingress/compose.yaml stacks/home-automation/compose.yaml stacks/optimisarr-sidecar/compose.yaml stacks/media/compose.yaml stacks/immich/compose.yaml; do
             docker compose -f "$source" config --format json > /tmp/logging-model.json
             python - "$source" <<'PY'
           import json, re, sys
@@ -67,9 +69,12 @@ jobs:
         env:
           DOCKERCONFIGPATH: /mnt/services/docker
           CONFIG_PATH: /mnt/services/docker/pms
+          IMMICH_DB_PATH: /mnt/services/docker/immich/postgres18
+          IMMICH_DB_PASSWORD: ci-placeholder-only
           TZ: Europe/London
         run: |
           docker compose -f stacks/media/compose.yaml config --format json > /tmp/quark-media.json
           docker compose -f stacks/arr/compose.yaml config --format json > /tmp/quark-arr.json
+          docker compose -f stacks/immich/compose.yaml config --format json > /tmp/quark-immich.json
           docker compose -f stacks/stirling-pdf/compose.yaml config --format json > /tmp/quark-stirling.json
-          python host/quark/tests/check_compose.py /tmp/quark-media.json /tmp/quark-arr.json /tmp/quark-stirling.json
+          python host/quark/tests/check_compose.py /tmp/quark-media.json /tmp/quark-arr.json /tmp/quark-immich.json /tmp/quark-stirling.json

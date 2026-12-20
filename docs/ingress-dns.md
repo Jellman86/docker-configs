@@ -70,6 +70,8 @@ lists, certificate assignments, advanced configuration and application settings.
 | `prowlarr` | `http://prowlarr:9696` | Preserve allowed hosts and app authentication |
 | `seerr` | `http://seerr:5055` | Includes existing public and Overseerr aliases |
 | `torrents` | `http://gluetun:8081` | qBittorrent shares the VPN namespace |
+| `slskd` | `http://gluetun:5030` | slskd shares the VPN namespace |
+| `immich` | `http://immich-server:2283` | Lightweight Immich (no ML) on `general_brg`; WebSockets and unlimited upload body size |
 | `plex` | `http://192.168.110.102:32400` | Host networking |
 | `jellyfin` | `http://192.168.110.102:8096` | Host networking |
 | `cleanuparr` | `http://cleanuparr:11011` | Stable service name |

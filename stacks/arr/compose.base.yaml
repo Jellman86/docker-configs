@@ -80,7 +80,7 @@ services:
       HTTPPROXY_LISTENING_ADDRESS: ${HTTPPROXY_LISTENING_ADDRESS:-:8888}
       HTTPPROXY_STEALTH: ${HTTPPROXY_STEALTH:-on}
       HTTP_CONTROL_SERVER_AUTH_DEFAULT_ROLE: '{"auth":"none"}'
-      FIREWALL_INPUT_PORTS: ${FIREWALL_INPUT_PORTS:-5041,8000,8081,8888,9696,7878,8989,8191}
+      FIREWALL_INPUT_PORTS: ${FIREWALL_INPUT_PORTS:-5041,5030,50300,8000,8081,8888,9696,7878,8989,8191}
       FIREWALL_OUTBOUND_SUBNETS: ${FIREWALL_OUTBOUND_SUBNETS:-192.168.211.0/24,192.168.212.0/24,192.168.213.0/24,192.168.214.0/24,192.168.215.0/24,192.168.110.0/24,192.168.120.0/24}
     healthcheck:
       test: ["CMD", "/gluetun-entrypoint", "healthcheck"]
@@ -140,6 +140,59 @@ services:
       # Gluetun's namespace and then load its torrent state before the WebUI
       # answers, so startup is given its own, longer allowance.
       start_period: 90s
+#-----------------------------------------------
+  slskd:
+    image: ${SLSKD_IMAGE:-slskd/slskd:latest}
+    container_name: slskd
+    restart: unless-stopped
+    logging: *default-logging
+    labels:
+      com.jellman86.gluetun-image: *gluetun-image
+    network_mode: "service:gluetun"
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+    user: "${PUID:-568}:${PGID:-568}"
+    environment:
+      TZ: ${TZ:-Europe/London}
+      SLSKD_REMOTE_CONFIGURATION: "true"
+      SLSKD_DOWNLOADS_DIR: /music
+      SLSKD_INCOMPLETE_DIR: /incomplete
+      SLSKD_SHARED_DIR: /music
+      SLSKD_SLSK_LISTEN_PORT: "${SLSKD_LISTEN_PORT:-50300}"
+      SLSKD_USERNAME: "${SLSKD_USERNAME:-jellman86}"
+      SLSKD_PASSWORD: "${SLSKD_PASSWORD:-}"
+      SLSKD_SLSK_USERNAME: "${SLSKD_SLSK_USERNAME:-}"
+      SLSKD_SLSK_PASSWORD: "${SLSKD_SLSK_PASSWORD:-}"
+    volumes:
+      - type: bind
+        source: ${DOCKERCONFIGPATH:-/mnt/services/docker}/slskd
+        target: /app
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${DATAPATH:-/mnt/tank}/media/music
+        target: /music
+        bind:
+          create_host_path: true
+      - type: bind
+        source: ${DATAPATH:-/mnt/tank}/downloads/slskd/incomplete
+        target: /incomplete
+        bind:
+          create_host_path: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          grep -Eq '^[^[:space:]]+[[:space:]]+00000000[[:space:]]'
+          /proc/net/route &&
+          (wget -qO- http://127.0.0.1:5030/ >/dev/null ||
+          curl --fail --silent http://127.0.0.1:5030/ >/dev/null) || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
 #-----------------------------------------------
   prowlarr:
     image: ${PROWLARR_IMAGE:-lscr.io/linuxserver/prowlarr:latest}
@@ -379,7 +432,7 @@ services:
       DOCKHAND_TOKEN: ${DOCKHAND_TOKEN:-}
       STACK_NAME: ${GLUETUN_GUARD_STACK:-arr}
       ANCHOR_CONTAINER: ${GLUETUN_GUARD_ANCHOR:-gluetun}
-      NAMESPACE_DEPENDENTS: ${GLUETUN_GUARD_NAMESPACE_DEPENDENTS:-qbittorrent}
+      NAMESPACE_DEPENDENTS: ${GLUETUN_GUARD_NAMESPACE_DEPENDENTS:-qbittorrent slskd}
       # byparr is deliberately not in this list. A challenge solve can occupy it
       # for two minutes, and restarting it mid-solve returns a 408 to Prowlarr,
       # which Prowlarr records as an indexer failure and escalates — the restart
