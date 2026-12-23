@@ -80,7 +80,7 @@ tone-mapping test on this host.
 |---|---|
 | `${CONFIG_PATH:-/mnt/services/docker/pms}` | Plex configuration, metadata, and identity |
 | `${MEDIA_PATH:-/mnt/tank/media}` | Plex library at `/library` |
-| `/dev/shm` (RAM, `shm_size: 4gb`) | Plex transcode workspace; disposable, set as Plex's transcoder temporary directory. The old `/mnt/services/plex-transcode` SSD directory is unused. |
+| `/dev/shm` (RAM, `shm_size: 8gb`) | Plex transcode workspace; disposable, set as Plex's transcoder temporary directory. Kept off the SSDs and SMR HDDs; bumped from `4gb` on 23 December 2026 after a runaway transcode hit `0B` free. The old `/mnt/services/plex-transcode` SSD directory is unused. |
 | `${DOCKERCONFIGPATH:-/mnt/services/docker}/jellyfin` | Jellyfin configuration, database, metadata, cache, and identity at `/config` |
 | `${MEDIA_PATH:-/mnt/tank/media}` | The same media tree mounted read-only in Jellyfin at `/library` |
 | `${DOCKERCONFIGPATH:-/mnt/services/docker}/optimisarr` | Optimisarr configuration and database |

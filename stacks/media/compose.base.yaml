@@ -60,10 +60,11 @@ services:
           target: /library
           bind:
             create_host_path: false
-      # Transcode in RAM: Plex's TranscoderTempDirectory is /dev/shm. Capped so a
-      # large download/sync conversion cannot exhaust host memory. Do not use a
-      # tmpfs at an old bind target: Compose recreation inherits the old mount.
-      shm_size: 4gb
+      # Transcode in RAM: Plex's TranscoderTempDirectory is /dev/shm. Kept off the
+      # AirDisk/QLC SSDs and SMR HDDs, and capped at 8 GB so a runaway conversion
+      # cannot exhaust host memory. Do not use a tmpfs at an old bind target:
+      # Compose recreation inherits the old mount.
+      shm_size: 8gb
       devices:
         - /dev/dri:/dev/dri
       network_mode: host
