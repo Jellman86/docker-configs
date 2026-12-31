@@ -1,0 +1,22 @@
+[
+  {
+    "universe": 10609698937,
+    "place": 137103245194702,
+    "name": "Kaiju Citybreakers",
+    "results": {
+      "event": "RoundPlayed",
+      "who": "CustomField1",
+      "outcome": "CustomField3",
+      "sides": [
+        {"name": "Kaiju", "prefix": "Kaiju "},
+        {"name": "Commanders", "prefix": "Commander against "}
+      ]
+    },
+    "counts": [
+      {"event": "PlaneFlown", "label": "Planes flown"},
+      {"event": "AirbaseTaken", "label": "Airbases taken"},
+      {"event": "NestWoken", "label": "Nests woken"},
+      {"event": "NestBroken", "label": "Nests broken"}
+    ]
+  }
+]

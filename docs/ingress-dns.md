@@ -77,6 +77,7 @@ lists, certificate assignments, advanced configuration and application settings.
 | `cleanuparr` | `http://cleanuparr:11011` | Stable service name |
 | `optimisarr` | `http://optimisarr:8787` | Stable service name |
 | `stirling` | `http://stirling-pdf:8080` | Stable service name |
+| `roblox` | `http://roblox-dashboard:8080` | No auth (private network only); private UniFi A records to `.102` on both consoles |
 
 NPM uses the shared `general_brg` and `npm_proxy_backends` networks. Keep both
 external during a project rename. Do not point a bridge service at a container IP
