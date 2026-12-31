@@ -27,6 +27,7 @@ See the [cutover sequence and acceptance](cutover-plan.md).
 | `media` | `stacks/media/compose.yaml` | Playback servers and Optimisarr |
 | `optimisarr-sidecar` | `stacks/optimisarr-sidecar/compose.yaml` | Separate development worker and pairing identity |
 | `stirling-pdf` | `stacks/stirling-pdf/compose.yaml` | PDF application |
+| `roblox-dashboard` | `stacks/roblox-dashboard/compose.yaml` | Numbers of the owner's Roblox games; stateless |
 | `autofpl` (optional) | `stacks/autofpl/compose.yaml` | API and optional analytics job |
 | `monitoring` (optional) | `stacks/monitoring/compose.yaml` | Metrics, exporters and dashboards |
 
