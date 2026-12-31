@@ -18,5 +18,10 @@
       {"event": "NestWoken", "label": "Nests woken"},
       {"event": "NestBroken", "label": "Nests broken"}
     ]
+  },
+  {
+    "universe": 10798147206,
+    "place": 88277434409715,
+    "name": "Throw Big or Go Home"
   }
 ]
